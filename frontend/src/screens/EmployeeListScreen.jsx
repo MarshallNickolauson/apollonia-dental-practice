@@ -5,16 +5,25 @@ import {
     useGetEmployeesQuery,
     useCreateEmployeeMutation,
 } from '../slices/employeeApiSlice';
-import { FaEdit, FaTrashAlt } from 'react-icons/fa';
-import { ClipLoader } from 'react-spinners';
+import { FaEdit, FaTrashAlt, FaPlus, FaUsers } from 'react-icons/fa';
 import { useGetDepartmentsQuery } from '../slices/departmentApiSlice';
+import Button from '../components/Button';
+import Modal from '../components/Modal';
+import Input from '../components/Input';
+import Select from '../components/Select';
+import Loader from '../components/Loader';
+import Card from '../components/Card';
+import Badge from '../components/Badge';
+import ConfirmModal from '../components/ConfirmModal';
 
 const EmployeeListScreen = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const [deleteingEmployeeId, setDeletingEmployeeId] = useState(null);
+    const [deletingEmployeeId, setDeletingEmployeeId] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [employeeToDelete, setEmployeeToDelete] = useState(null);
     const [newEmployee, setNewEmployee] = useState({
         firstName: '',
         lastName: '',
@@ -38,17 +47,25 @@ const EmployeeListScreen = () => {
     const [createEmployee, { isLoading: isCreating }] =
         useCreateEmployeeMutation();
 
-    const handleDelete = async (id) => {
-        if (window.confirm('Are you sure you want to delete this employee?')) {
-            setDeletingEmployeeId(id);
-            try {
-                await deleteEmployee(id).unwrap();
-                refetch();
-            } catch (error) {
-                console.error('Error deleting employee:', error);
-            } finally {
-                setDeletingEmployeeId(null);
-            }
+    const handleDeleteClick = (employee) => {
+        setEmployeeToDelete(employee);
+        setShowDeleteModal(true);
+    };
+
+    const handleDelete = async () => {
+        if (!employeeToDelete) return;
+
+        setDeletingEmployeeId(employeeToDelete._id);
+        setShowDeleteModal(false);
+
+        try {
+            await deleteEmployee(employeeToDelete._id).unwrap();
+            refetch();
+        } catch (error) {
+            console.error('Error deleting employee:', error);
+        } finally {
+            setDeletingEmployeeId(null);
+            setEmployeeToDelete(null);
         }
     };
 
@@ -71,183 +88,188 @@ const EmployeeListScreen = () => {
         }
     };
 
-    if (isEmployeesLoading) return <>Loading...</>;
-    
+    if (isEmployeesLoading) return <Loader text="Loading employees..." />;
+
     if (error) {
         return (
-            <div>
-                <h1>Error</h1>
-                <p>Status: {error.status}</p>
-                <p>Message: {error.error?.data?.message || error.error || 'Something went wrong'}</p>
-            </div>
+            <Card className="bg-red-50 border-red-200">
+                <h1 className="text-2xl font-bold text-red-700 mb-2">Error</h1>
+                <p className="text-red-600">Status: {error.status}</p>
+                <p className="text-red-600">
+                    Message: {error.error?.data?.message || error.error || 'Something went wrong'}
+                </p>
+            </Card>
         );
     }
 
     return (
-        <div>
-            <div className={showModal ? 'blur-sm' : ''}>
-                <h1 className='text-2xl'>Employee Database</h1>
-                {/* Add Button */}
-                <div className='flex justify-end mb-2'>
-                    <h1
-                        className='mt-1 mr-1 text-blue-500 hover:underline hover:cursor-pointer'
-                        onClick={() => setShowModal(true)}
-                    >
-                        Add Employee
-                    </h1>
-                </div>
-
-                {/* Top Row Indicator */}
-                <div className='flex justify-between items-center bg-gray-200 p-4 rounded-t'>
-                    <h1 className='flex-1 font-semibold text-center'>
-                        First Name
-                    </h1>
-                    <h1 className='flex-1 font-semibold text-center'>
-                        Last Name
-                    </h1>
-                    <h1 className='flex-1 font-semibold text-center'>
-                        Department
-                    </h1>
-                    <h1 className='flex-1 font-semibold text-center'>Action</h1>
-                </div>
-
-                {/* Employee Cards */}
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
                 <div>
-                    {employees && employees.map((employee) => (
-                        <div
-                            key={employee._id}
-                            className='flex justify-between items-center bg-white shadow p-3 border border-gray-200'
-                        >
-                            <div className='flex-1 text-center'>
-                                {employee.firstName}
-                            </div>
-                            <div className='flex-1 text-center'>
-                                {employee.lastName}
-                            </div>
-                            <div className='flex-1 text-center'>
-                                {employee.department?.name || 'N/A'}
-                            </div>
-                            <div className='flex-1'>
-                                {deleteingEmployeeId === employee._id ? (
-                                    <div className='flex justify-center'>
-                                        <ClipLoader size={25} />
-                                    </div>
-                                ) : (
-                                    <div className='flex flex-row space-x-2 justify-center'>
-                                        <FaEdit
-                                            className='hover:cursor-pointer'
-                                            onClick={() =>
-                                                navigate(
-                                                    `/employee/${employee._id}`
-                                                )
-                                            }
-                                        />
-                                        <FaTrashAlt
-                                            className='hover:cursor-pointer'
-                                            onClick={() =>
-                                                handleDelete(employee._id)
-                                            }
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    ))}
+                    <h1 className="text-4xl font-bold text-gray-800 mb-2 font-ropa">
+                        Employee Database
+                    </h1>
+                    <p className="text-gray-600">
+                        Manage your dental practice team members
+                    </p>
                 </div>
+                <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => setShowModal(true)}
+                    className="mt-4 sm:mt-0 flex items-center space-x-2"
+                >
+                    <FaPlus />
+                    <span>Add Employee</span>
+                </Button>
             </div>
 
-            {/* Modal */}
-            {showModal && (
-                <div className='fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50'>
-                    <div className='bg-white p-6 rounded-lg shadow-lg w-full max-w-md'>
-                        <h2 className='text-xl font-semibold mb-4'>
-                            Add New Employee
-                        </h2>
-                        <form>
-                            <label className='block mb-2 font-medium'>
-                                First Name
-                            </label>
-                            <input
-                                type='text'
-                                className='w-full mb-4 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400'
-                                value={newEmployee.firstName}
-                                onChange={(e) =>
-                                    setNewEmployee({
-                                        ...newEmployee,
-                                        firstName: e.target.value,
-                                    })
-                                }
-                            />
-                            <label className='block mb-2 font-medium'>
-                                Last Name
-                            </label>
-                            <input
-                                type='text'
-                                className='w-full mb-4 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400'
-                                value={newEmployee.lastName}
-                                onChange={(e) =>
-                                    setNewEmployee({
-                                        ...newEmployee,
-                                        lastName: e.target.value,
-                                    })
-                                }
-                            />
-                            <label className='block mb-2 font-medium'>
-                                Department
-                            </label>
-                            <select
-                                type='text'
-                                className='w-full mb-4 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400 hover:cursor-pointer'
-                                value={newEmployee.department}
-                                onChange={(e) =>
-                                    setNewEmployee({
-                                        ...newEmployee,
-                                        department: e.target.value,
-                                    })
-                                }
-                            >
-                                <option value='' disabled>
-                                    Select a Department
-                                </option>
-                                {departments.map((department) => (
-                                    <option
-                                        key={department._id}
-                                        value={department._id}
-                                    >
-                                        {department.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <div className='flex justify-end space-x-2'>
-                                {isCreating && (
-                                    <div className='mt-1 mr-2'>
-                                        <ClipLoader size={30} />
-                                    </div>
-                                )}
-                                <button
-                                    type='button'
-                                    className='px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500'
-                                    onClick={() => setShowModal(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type='button'
-                                    className={`px-4 py-2 rounded text-white ${
-                                        isCreating || !isFormValid
-                                            ? 'bg-blue-300 cursor-not-allowed'
-                                            : 'bg-blue-500 hover:bg-blue-600'
-                                    }`}
-                                    onClick={handleAddEmployee}
-                                    disabled={isCreating || !isFormValid}
-                                >
-                                    Add Employee
-                                </button>
-                            </div>
-                        </form>
+            {/* Employee Table Card */}
+            <Card>
+                {/* Table Header */}
+                <div className="bg-gradient-to-r from-dental-blue to-dental-teal text-white p-4 rounded-t-lg -m-6 mb-4">
+                    <div className="grid grid-cols-4 gap-4 font-semibold">
+                        <div className="text-center">First Name</div>
+                        <div className="text-center">Last Name</div>
+                        <div className="text-center">Department</div>
+                        <div className="text-center">Actions</div>
                     </div>
                 </div>
-            )}
+
+                {/* Employee Rows */}
+                <div className="space-y-2">
+                    {employees && employees.length > 0 ? (
+                        employees.map((employee) => (
+                            <div
+                                key={employee._id}
+                                className="grid grid-cols-4 gap-4 items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                            >
+                                <div className="text-center font-medium text-gray-800">
+                                    {employee.firstName}
+                                </div>
+                                <div className="text-center font-medium text-gray-800">
+                                    {employee.lastName}
+                                </div>
+                                <div className="text-center">
+                                    <Badge variant="primary">
+                                        {employee.department?.name || 'N/A'}
+                                    </Badge>
+                                </div>
+                                <div className="flex justify-center space-x-3">
+                                    {deletingEmployeeId === employee._id ? (
+                                        <Loader size={25} text="" />
+                                    ) : (
+                                        <>
+                                            <button
+                                                onClick={() => navigate(`/employee/${employee._id}`)}
+                                                className="text-blue-600 hover:text-blue-800 transition-colors p-2 hover:bg-blue-100 rounded"
+                                                title="Edit employee"
+                                            >
+                                                <FaEdit size={18} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDeleteClick(employee)}
+                                                className="text-red-600 hover:text-red-800 transition-colors p-2 hover:bg-red-100 rounded"
+                                                title="Delete employee"
+                                            >
+                                                <FaTrashAlt size={18} />
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="text-center py-12 text-gray-500">
+                            <FaUsers className="mx-auto text-6xl mb-4 text-gray-300" />
+                            <p className="text-lg">No employees found</p>
+                            <p className="text-sm">Click "Add Employee" to get started</p>
+                        </div>
+                    )}
+                </div>
+            </Card>
+
+            {/* Add Employee Modal */}
+            <Modal
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                title="Add New Employee"
+                maxWidth="max-w-lg"
+            >
+                <form onSubmit={(e) => e.preventDefault()}>
+                    <Input
+                        label="First Name"
+                        value={newEmployee.firstName}
+                        onChange={(e) =>
+                            setNewEmployee({
+                                ...newEmployee,
+                                firstName: e.target.value,
+                            })
+                        }
+                        placeholder="Enter first name"
+                        required
+                    />
+                    <Input
+                        label="Last Name"
+                        value={newEmployee.lastName}
+                        onChange={(e) =>
+                            setNewEmployee({
+                                ...newEmployee,
+                                lastName: e.target.value,
+                            })
+                        }
+                        placeholder="Enter last name"
+                        required
+                    />
+                    <Select
+                        label="Department"
+                        value={newEmployee.department}
+                        onChange={(e) =>
+                            setNewEmployee({
+                                ...newEmployee,
+                                department: e.target.value,
+                            })
+                        }
+                        options={departments?.map((dept) => ({
+                            value: dept._id,
+                            label: dept.name,
+                        })) || []}
+                        placeholder="Select a department"
+                        required
+                    />
+                    <div className="flex justify-end space-x-3 mt-6">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowModal(false)}
+                            disabled={isCreating}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleAddEmployee}
+                            disabled={isCreating || !isFormValid}
+                        >
+                            {isCreating ? 'Adding...' : 'Add Employee'}
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
+
+            {/* Delete Confirmation Modal */}
+            <ConfirmModal
+                isOpen={showDeleteModal}
+                onClose={() => {
+                    setShowDeleteModal(false);
+                    setEmployeeToDelete(null);
+                }}
+                onConfirm={handleDelete}
+                title="Delete Employee"
+                message={`Are you sure you want to delete ${employeeToDelete?.firstName} ${employeeToDelete?.lastName}? This action cannot be undone.`}
+                confirmText="Delete"
+                cancelText="Cancel"
+            />
         </div>
     );
 };

@@ -1,15 +1,15 @@
 import React from 'react';
 import Header from '../components/Header';
-import { Link, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import Footer from '../components/Footer';
 
 const MainLayout = () => {
     return (
-        <div>
+        <div className="flex flex-col min-h-screen bg-gray-50">
             <Header />
-            <div className='px-2 min-h-screen'>
+            <main className="flex-grow py-8">
                 <Outlet />
-            </div>
+            </main>
             <Footer />
         </div>
     );

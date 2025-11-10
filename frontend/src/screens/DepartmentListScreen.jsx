@@ -6,14 +6,22 @@ import {
     useCreateDepartmentMutation,
     useUpdateDepartmentMutation,
 } from '../slices/departmentApiSlice';
-import { FaEdit, FaTrashAlt } from 'react-icons/fa';
-import { ClipLoader } from 'react-spinners';
+import { FaEdit, FaTrashAlt, FaPlus, FaBuilding } from 'react-icons/fa';
+import Button from '../components/Button';
+import Modal from '../components/Modal';
+import Input from '../components/Input';
+import Loader from '../components/Loader';
+import Card from '../components/Card';
+import Badge from '../components/Badge';
+import ConfirmModal from '../components/ConfirmModal';
 
 const DepartmentListScreen = () => {
     const navigate = useNavigate();
     const [deletingDepartmentId, setDeletingDepartmentId] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [departmentToDelete, setDepartmentToDelete] = useState(null);
     const [newDepartmentName, setNewDepartmentName] = useState('');
     const [editingDepartmentId, setEditingDepartmentId] = useState(null);
 
@@ -59,196 +67,231 @@ const DepartmentListScreen = () => {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (window.confirm('Are you sure you want to delete this department?')) {
-            setDeletingDepartmentId(id);
-            try {
-                await deleteDepartment(id).unwrap();
-                refetch();
-            } catch (error) {
-                console.error('Error deleting department:', error);
-            } finally {
-                setDeletingDepartmentId(null);
-            }
+    const handleDeleteClick = (department) => {
+        setDepartmentToDelete(department);
+        setShowDeleteModal(true);
+    };
+
+    const handleDelete = async () => {
+        if (!departmentToDelete) return;
+
+        setDeletingDepartmentId(departmentToDelete._id);
+        setShowDeleteModal(false);
+
+        try {
+            await deleteDepartment(departmentToDelete._id).unwrap();
+            refetch();
+        } catch (error) {
+            console.error('Error deleting department:', error);
+        } finally {
+            setDeletingDepartmentId(null);
+            setDepartmentToDelete(null);
         }
     };
 
     const isFormValid = newDepartmentName.trim() !== '';
 
-    if (isDepartmentsLoading) return <>Loading...</>;
+    if (isDepartmentsLoading) return <Loader text="Loading departments..." />;
+
     if (error) {
         return (
-            <div>
-                <h1>Error</h1>
-                <p>Status: {error.status}</p>
-                <p>Message: {error.error?.data?.message || error.error || 'Something went wrong'}</p>
-            </div>
+            <Card className="bg-red-50 border-red-200">
+                <h1 className="text-2xl font-bold text-red-700 mb-2">Error</h1>
+                <p className="text-red-600">Status: {error.status}</p>
+                <p className="text-red-600">
+                    Message: {error.error?.data?.message || error.error || 'Something went wrong'}
+                </p>
+            </Card>
         );
     }
 
     return (
-        <div>
-            <div className={showAddModal || showEditModal ? 'blur-sm' : ''}>
-                <h1 className='text-2xl'>Department Database</h1>
-
-                {/* Add Button */}
-                <div className='flex justify-end mb-2'>
-                    <h1
-                        className='mt-1 mr-1 text-blue-500 hover:underline hover:cursor-pointer'
-                        onClick={() => setShowAddModal(true)}
-                    >
-                        Add Department
-                    </h1>
-                </div>
-
-                {/* Top Row Indicator */}
-                <div className='flex justify-between items-center bg-gray-200 p-4 rounded-t'>
-                    <h1 className='font-semibold text-center'>
-                        Department Name
-                    </h1>
-                    <h1 className='font-semibold text-center'>Action</h1>
-                </div>
-
-                {/* Department Cards */}
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
                 <div>
-                    {departments && departments.map((department) => (
-                        <div
+                    <h1 className="text-4xl font-bold text-gray-800 mb-2 font-ropa">
+                        Department Database
+                    </h1>
+                    <p className="text-gray-600">
+                        Manage organizational departments
+                    </p>
+                </div>
+                <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={() => setShowAddModal(true)}
+                    className="mt-4 sm:mt-0 flex items-center space-x-2"
+                >
+                    <FaPlus />
+                    <span>Add Department</span>
+                </Button>
+            </div>
+
+            {/* Departments Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {departments && departments.length > 0 ? (
+                    departments.map((department) => (
+                        <Card
                             key={department._id}
-                            className='flex justify-between items-center bg-white shadow p-3 border border-gray-200'
+                            className="relative"
+                            hover
                         >
-                            <div>{department.name}</div>
-                            <div>
-                                {deletingDepartmentId === department._id ? (
-                                    <div className='flex justify-center'>
-                                        <ClipLoader size={25} />
+                            {/* Department Icon */}
+                            <div className="flex items-start justify-between mb-4">
+                                <div className="flex items-center space-x-3">
+                                    <div className="bg-gradient-to-br from-dental-blue to-dental-teal p-3 rounded-lg">
+                                        <FaBuilding className="text-white text-2xl" />
                                     </div>
+                                    <div>
+                                        <h3 className="text-xl font-bold text-gray-800">
+                                            {department.name}
+                                        </h3>
+                                        <Badge variant="info" size="sm">
+                                            Department
+                                        </Badge>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Description if exists */}
+                            {department.description && (
+                                <p className="text-gray-600 text-sm mb-4">
+                                    {department.description}
+                                </p>
+                            )}
+
+                            {/* Actions */}
+                            <div className="flex justify-end space-x-2 pt-4 border-t border-gray-200">
+                                {deletingDepartmentId === department._id ? (
+                                    <Loader size={25} text="" />
                                 ) : (
-                                    <div className='flex flex-row space-x-2 justify-center'>
-                                        <FaEdit
-                                            className='hover:cursor-pointer'
+                                    <>
+                                        <button
                                             onClick={() => {
-                                                setEditingDepartmentId(
-                                                    department._id
-                                                );
-                                                setNewDepartmentName(
-                                                    department.name
-                                                );
+                                                setEditingDepartmentId(department._id);
+                                                setNewDepartmentName(department.name);
                                                 setShowEditModal(true);
                                             }}
-                                        />
-                                        <FaTrashAlt
-                                            className='hover:cursor-pointer'
-                                            onClick={() =>
-                                                handleDelete(department._id)
-                                            }
-                                        />
-                                    </div>
+                                            className="text-blue-600 hover:text-blue-800 transition-colors p-2 hover:bg-blue-100 rounded"
+                                            title="Edit department"
+                                        >
+                                            <FaEdit size={18} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleDeleteClick(department)}
+                                            className="text-red-600 hover:text-red-800 transition-colors p-2 hover:bg-red-100 rounded"
+                                            title="Delete department"
+                                        >
+                                            <FaTrashAlt size={18} />
+                                        </button>
+                                    </>
                                 )}
                             </div>
-                        </div>
-                    ))}
-                </div>
+                        </Card>
+                    ))
+                ) : (
+                    <div className="col-span-full text-center py-12 text-gray-500">
+                        <FaBuilding className="mx-auto text-6xl mb-4 text-gray-300" />
+                        <p className="text-lg">No departments found</p>
+                        <p className="text-sm">Click "Add Department" to get started</p>
+                    </div>
+                )}
             </div>
 
             {/* Add Department Modal */}
-            {showAddModal && (
-                <div className='fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50'>
-                    <div className='bg-white p-6 rounded-lg shadow-lg w-full max-w-md'>
-                        <h2 className='text-xl font-semibold mb-4'>
-                            Add New Department
-                        </h2>
-                        <form>
-                            <label className='block mb-2 font-medium'>
-                                Department Name
-                            </label>
-                            <input
-                                type='text'
-                                className='w-full mb-4 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400'
-                                value={newDepartmentName}
-                                onChange={(e) =>
-                                    setNewDepartmentName(e.target.value)
-                                }
-                            />
-                            <div className='flex justify-end space-x-2'>
-                                {isCreating && (
-                                    <div className='mt-1 mr-2'>
-                                        <ClipLoader size={30} />
-                                    </div>
-                                )}
-                                <button
-                                    type='button'
-                                    className='px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500'
-                                    onClick={() => setShowAddModal(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type='button'
-                                    className={`px-4 py-2 rounded text-white ${
-                                        isCreating || !isFormValid
-                                            ? 'bg-blue-300 cursor-not-allowed'
-                                            : 'bg-blue-500 hover:bg-blue-600'
-                                    }`}
-                                    onClick={handleAddDepartment}
-                                    disabled={isCreating || !isFormValid}
-                                >
-                                    Add Department
-                                </button>
-                            </div>
-                        </form>
+            <Modal
+                isOpen={showAddModal}
+                onClose={() => {
+                    setShowAddModal(false);
+                    setNewDepartmentName('');
+                }}
+                title="Add New Department"
+                maxWidth="max-w-lg"
+            >
+                <form onSubmit={(e) => e.preventDefault()}>
+                    <Input
+                        label="Department Name"
+                        value={newDepartmentName}
+                        onChange={(e) => setNewDepartmentName(e.target.value)}
+                        placeholder="Enter department name"
+                        required
+                    />
+                    <div className="flex justify-end space-x-3 mt-6">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setShowAddModal(false);
+                                setNewDepartmentName('');
+                            }}
+                            disabled={isCreating}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleAddDepartment}
+                            disabled={isCreating || !isFormValid}
+                        >
+                            {isCreating ? 'Adding...' : 'Add Department'}
+                        </Button>
                     </div>
-                </div>
-            )}
+                </form>
+            </Modal>
 
             {/* Edit Department Modal */}
-            {showEditModal && (
-                <div className='fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50'>
-                    <div className='bg-white p-6 rounded-lg shadow-lg w-full max-w-md'>
-                        <h2 className='text-xl font-semibold mb-4'>
-                            Edit Department
-                        </h2>
-                        <form>
-                            <label className='block mb-2 font-medium'>
-                                Department Name
-                            </label>
-                            <input
-                                type='text'
-                                className='w-full mb-4 p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400'
-                                value={newDepartmentName}
-                                onChange={(e) =>
-                                    setNewDepartmentName(e.target.value)
-                                }
-                            />
-                            <div className='flex justify-end space-x-2'>
-                                {isUpdating && (
-                                    <div className='mt-1 mr-2'>
-                                        <ClipLoader size={30} />
-                                    </div>
-                                )}
-                                <button
-                                    type='button'
-                                    className='px-4 py-2 bg-gray-400 text-white rounded hover:bg-gray-500'
-                                    onClick={() => setShowEditModal(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type='button'
-                                    className={`px-4 py-2 rounded text-white ${
-                                        isUpdating || !isFormValid
-                                            ? 'bg-blue-300 cursor-not-allowed'
-                                            : 'bg-blue-500 hover:bg-blue-600'
-                                    }`}
-                                    onClick={handleEditDepartment}
-                                    disabled={isUpdating || !isFormValid}
-                                >
-                                    Update Department
-                                </button>
-                            </div>
-                        </form>
+            <Modal
+                isOpen={showEditModal}
+                onClose={() => {
+                    setShowEditModal(false);
+                    setNewDepartmentName('');
+                }}
+                title="Edit Department"
+                maxWidth="max-w-lg"
+            >
+                <form onSubmit={(e) => e.preventDefault()}>
+                    <Input
+                        label="Department Name"
+                        value={newDepartmentName}
+                        onChange={(e) => setNewDepartmentName(e.target.value)}
+                        placeholder="Enter department name"
+                        required
+                    />
+                    <div className="flex justify-end space-x-3 mt-6">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setShowEditModal(false);
+                                setNewDepartmentName('');
+                            }}
+                            disabled={isUpdating}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleEditDepartment}
+                            disabled={isUpdating || !isFormValid}
+                        >
+                            {isUpdating ? 'Updating...' : 'Update Department'}
+                        </Button>
                     </div>
-                </div>
-            )}
+                </form>
+            </Modal>
+
+            {/* Delete Confirmation Modal */}
+            <ConfirmModal
+                isOpen={showDeleteModal}
+                onClose={() => {
+                    setShowDeleteModal(false);
+                    setDepartmentToDelete(null);
+                }}
+                onConfirm={handleDelete}
+                title="Delete Department"
+                message={`Are you sure you want to delete the "${departmentToDelete?.name}" department? This action cannot be undone.`}
+                confirmText="Delete"
+                cancelText="Cancel"
+            />
         </div>
     );
 };
